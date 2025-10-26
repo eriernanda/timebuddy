@@ -1,0 +1,8 @@
+.calendar-view-container {
+  min-height: 100vh;
+  background: transparent;
+}
+
+.calendar-header {
+  display: none;
+}

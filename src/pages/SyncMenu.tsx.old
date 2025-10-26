@@ -1,0 +1,270 @@
+import { useState } from 'react';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import type { SyncSettings, CalendarProvider } from '../types';
+import './SyncMenu.css';
+
+const SyncMenu = () => {
+    const [syncSettings, setSyncSettings] = useLocalStorage<SyncSettings>(
+        'timebuddy_sync_settings',
+        {
+            autoSync: true,
+            syncInterval: 30,
+            lastSyncTime: new Date(),
+        }
+    );
+
+    const [calendarProviders, setCalendarProviders] = useLocalStorage<CalendarProvider[]>(
+        'timebuddy_calendar_providers',
+        [
+            { id: 'google', name: 'Google Calendar', icon: '📧', connected: false },
+            { id: 'outlook', name: 'Outlook Calendar', icon: '📮', connected: false },
+            { id: 'apple', name: 'Apple Calendar', icon: '🍎', connected: false },
+        ]
+    );
+
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [emailInput, setEmailInput] = useState<{ [key: string]: string }>({});
+    const [showEmailInput, setShowEmailInput] = useState<string | null>(null);
+
+    const handleManualSync = () => {
+        setIsSyncing(true);
+        // Simulate sync process
+        setTimeout(() => {
+            setSyncSettings({
+                ...syncSettings,
+                lastSyncTime: new Date(),
+            });
+            setIsSyncing(false);
+        }, 2000);
+    };
+
+    const handleAutoSyncToggle = () => {
+        setSyncSettings({
+            ...syncSettings,
+            autoSync: !syncSettings.autoSync,
+        });
+    };
+
+    const handleIntervalChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+        setSyncSettings({
+            ...syncSettings,
+            syncInterval: parseInt(e.target.value),
+        });
+    };
+
+    const handleConnectClick = (providerId: string) => {
+        const provider = calendarProviders.find(p => p.id === providerId);
+        if (provider?.connected) {
+            // Disconnect
+            setCalendarProviders(providers =>
+                providers.map(p =>
+                    p.id === providerId
+                        ? { ...p, connected: false, email: undefined }
+                        : p
+                )
+            );
+            setShowEmailInput(null);
+        } else {
+            // Show email input
+            setShowEmailInput(providerId);
+        }
+    };
+
+    const handleEmailSubmit = (providerId: string) => {
+        const email = emailInput[providerId];
+        if (email && email.includes('@')) {
+            setCalendarProviders(providers =>
+                providers.map(p =>
+                    p.id === providerId
+                        ? { ...p, connected: true, email }
+                        : p
+                )
+            );
+            setShowEmailInput(null);
+            setEmailInput(prev => ({ ...prev, [providerId]: '' }));
+        }
+    };
+
+    const handleEmailChange = (providerId: string, value: string) => {
+        setEmailInput(prev => ({ ...prev, [providerId]: value }));
+    };
+
+    const connectedProviders = calendarProviders.filter(p => p.connected);
+
+    return (
+        <div className="sync-menu-container">
+            <div className="sync-header">
+                <h1>🔄 Calendar Sync</h1>
+                <p className="sync-description">Connect and synchronize your calendars</p>
+            </div>
+
+            <div className="sync-cards-grid">
+                <div className="sync-card">
+                    <div className="card-header">
+                        <h2>📱 Connected Calendars</h2>
+                        <span className="badge">{connectedProviders.length} Connected</span>
+                    </div>
+
+                    <div className="providers-list">
+                        {calendarProviders.map((provider) => (
+                            <div key={provider.id} className="provider-item-wrapper">
+                                <div className="provider-item">
+                                    <div className="provider-info">
+                                        <span className="provider-icon">{provider.icon}</span>
+                                        <div className="provider-details">
+                                            <h4>{provider.name}</h4>
+                                            {provider.connected && provider.email ? (
+                                                <p className="status-connected">
+                                                    ✓ {provider.email}
+                                                </p>
+                                            ) : (
+                                                <p className="status-disconnected">
+                                                    Not connected
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => handleConnectClick(provider.id)}
+                                        className={`btn-connect ${provider.connected ? 'connected' : ''}`}
+                                    >
+                                        {provider.connected ? 'Disconnect' : 'Connect'}
+                                    </button>
+                                </div>
+                                {showEmailInput === provider.id && (
+                                    <div className="email-input-container">
+                                        <input
+                                            type="email"
+                                            placeholder={`Enter your ${provider.name.toLowerCase()} email`}
+                                            value={emailInput[provider.id] || ''}
+                                            onChange={(e) => handleEmailChange(provider.id, e.target.value)}
+                                            onKeyPress={(e) => e.key === 'Enter' && handleEmailSubmit(provider.id)}
+                                            className="email-input"
+                                            autoFocus
+                                        />
+                                        <div className="email-actions">
+                                            <button
+                                                onClick={() => handleEmailSubmit(provider.id)}
+                                                className="btn-submit"
+                                                disabled={!emailInput[provider.id]?.includes('@')}
+                                            >
+                                                Connect
+                                            </button>
+                                            <button
+                                                onClick={() => setShowEmailInput(null)}
+                                                className="btn-cancel"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="sync-card">
+                    <div className="card-header">
+                        <h2>⚡ Sync Status</h2>
+                    </div>
+
+                    <div className="sync-status-content">
+                        <div className="status-item">
+                            <span className="status-label">Last Synced</span>
+                            <span className="status-value">
+                                {syncSettings.lastSyncTime
+                                    ? syncSettings.lastSyncTime.toLocaleString('en-US', {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit'
+                                    })
+                                    : 'Never'}
+                            </span>
+                        </div>
+
+                        <div className="status-item">
+                            <span className="status-label">Active Calendars</span>
+                            <span className="status-value">{connectedProviders.length}</span>
+                        </div>
+
+                        <button
+                            onClick={handleManualSync}
+                            disabled={isSyncing || connectedProviders.length === 0}
+                            className="btn-sync-now"
+                        >
+                            {isSyncing ? (
+                                <>
+                                    <span className="spinner"></span>
+                                    Syncing...
+                                </>
+                            ) : (
+                                <>
+                                    🔄 Sync Now
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+
+                <div className="sync-card">
+                    <div className="card-header">
+                        <h2>⚙️ Sync Settings</h2>
+                    </div>
+
+                    <div className="sync-settings-content">
+                        <div className="setting-item">
+                            <div className="setting-header">
+                                <label className="setting-label">Auto-Sync</label>
+                                <label className="toggle-switch">
+                                    <input
+                                        type="checkbox"
+                                        checked={syncSettings.autoSync}
+                                        onChange={handleAutoSyncToggle}
+                                    />
+                                    <span className="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <p className="setting-description">
+                                Automatically sync your calendars at regular intervals
+                            </p>
+                        </div>
+
+                        {syncSettings.autoSync && (
+                            <div className="setting-item">
+                                <label htmlFor="syncInterval" className="setting-label">Sync Frequency</label>
+                                <select
+                                    id="syncInterval"
+                                    value={syncSettings.syncInterval}
+                                    onChange={handleIntervalChange}
+                                    className="sync-interval-select"
+                                >
+                                    <option value={5}>Every 5 minutes</option>
+                                    <option value={15}>Every 15 minutes</option>
+                                    <option value={30}>Every 30 minutes</option>
+                                    <option value={60}>Every hour</option>
+                                    <option value={180}>Every 3 hours</option>
+                                </select>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <div className="sync-info-card">
+                <div className="info-icon">💡</div>
+                <div className="info-content">
+                    <h3>How Calendar Sync Works</h3>
+                    <p>
+                        TimeBuddy synchronizes your events across all connected calendar services.
+                        When you connect a calendar, your events will be automatically synced based on your preferences.
+                        Changes made in any connected calendar will be reflected in TimeBuddy and vice versa.
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default SyncMenu;
